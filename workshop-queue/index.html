@@ -64,6 +64,17 @@
   dialog label{display:block;margin:12px 0 4px;color:var(--muted);font-size:14px}
   dialog select,dialog input{width:100%}
   .ltr{direction:ltr;unicode-bidi:isolate}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+  .seg button{background:var(--panel2);color:var(--text);border:0;border-inline-start:1px solid var(--line);padding:9px 12px;font-size:14px;cursor:pointer;font-family:inherit}
+  .seg button:first-child{border-inline-start:0}
+  .seg button.on{font-weight:700;color:#111}
+  .seg button.on.here{background:var(--green)} .seg button.on.leave{background:#c39bff}
+  .seg button.on.night{background:var(--blue)} .seg button.on.left{background:#ff9f68}
+  .team-row{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .team-row .nm{font-size:18px;font-weight:600}
+  .tag.leave{background:#2e2540;color:#c39bff} .tag.night{background:#17304a;color:#8cc8ff} .tag.left{background:#3d2a1c;color:#ffb07a}
+  .card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .card-head h2{margin:0}
   .tv .hide-tv{display:none!important}
   .tv main{max-width:none}
   @media print{
@@ -101,7 +112,8 @@
         </div>
       </div>
       <div class="card">
-        <h2 data-t="turnOrder"></h2>
+        <div class="card-head"><h2 data-t="turnOrder"></h2>
+          <button class="btn primary hide-tv" id="teamBtn" style="font-size:15px;padding:9px 14px" data-t="chooseTeam"></button></div>
         <ul class="queue-list" id="queueList"></ul>
         <p class="muted hide-tv" style="font-size:13px;margin-bottom:0" data-t="queueHelp"></p>
       </div>
@@ -165,6 +177,19 @@
   </section>
 </main>
 
+<!-- Team / attendance dialog -->
+<dialog id="teamDlg" style="min-width:min(620px,95vw)">
+  <form method="dialog">
+    <div class="card-head"><h2 style="margin:0" data-t="chooseTeam"></h2>
+      <button type="button" class="btn ghost" id="allHereBtn" data-t="allHere"></button></div>
+    <p class="muted" style="margin-top:0" data-t="teamHelp"></p>
+    <div id="teamList"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:18px">
+      <button class="btn primary" value="ok" data-t="done"></button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Start dialog -->
 <dialog id="startDlg">
   <form method="dialog">
@@ -208,7 +233,7 @@ const T = {
     tvMode:'وضع الشاشة (خط أكبر)', nextTurn:'الدور التالي', startJobBtn:'▶ بدء العمل', skip:'تخطي (إلى آخر الدور)',
     allBusy:'الجميع مشغولون', addFirst:'أضف الكهربائيين من قسم «الكهربائيون»', working:'يعمل', away:'غائب',
     noJobs:'لا توجد أعمال جارية.', startedAt:'بدأ', finishBtn:'■ إنهاء', start:'ابدأ', finish:'إنهاء', cancel:'إلغاء',
-    groupTitle:'مجموعة اليوم والترتيب', groupHelp:'ضع علامة على الحاضرين اليوم. استخدم ↑ ↓ لترتيب الدور.',
+    groupTitle:'مجموعة اليوم والترتيب', groupHelp:'اختر حالة كل كهربائي (يعمل / إجازة / شفت ليلي / غادر). استخدم ↑ ↓ لترتيب الدور.',
     add:'إضافة', nameAr:'الاسم بالعربي', nameEn:'Name in English (optional)', jobTypes:'أنواع العمل',
     typeAr:'نوع العمل بالعربي', typeEn:'Job type in English (optional)', rename:'تعديل', noStaff:'لا يوجد كهربائيون بعد.',
     date:'التاريخ', print:'طباعة / حفظ PDF', csv:'تصدير Excel (CSV)', report:'تقرير', noJobsDay:'لا توجد أعمال في هذا اليوم.',
@@ -222,7 +247,11 @@ const T = {
     confirmRemoveType:n=>'حذف نوع العمل «'+n+'»؟', confirmDelete:'حذف هذا العمل نهائياً؟', newName:'الاسم الجديد',
     newNameEn:'Name in English', restoreConfirm:'استبدال كل البيانات الحالية بهذه النسخة؟', restored:'تم الاسترجاع.',
     badFile:'الملف ليس نسخة احتياطية صالحة.', h:'س', m:'د',
-    csvHead:['التاريخ','الكهربائي','السيارة','نوع العمل','البداية','النهاية','الدقائق']
+    csvHead:['التاريخ','الكهربائي','السيارة','نوع العمل','البداية','النهاية','الدقائق'],
+    st_here:'يعمل', st_leave:'إجازة', st_night:'شفت ليلي', st_left:'غادر',
+    chooseTeam:'👥 من يعمل الآن؟', allHere:'الكل يعمل', done:'تم',
+    teamHelp:'اختر حالة كل كهربائي. فقط من حالته «يعمل» يدخل في الدور.',
+    hasJobStatus:'هذا الكهربائي لديه عمل جارٍ. أنهِ العمل أولاً ثم غيّر حالته.', notWorking:'غير متواجدين'
   },
   en:{
     appTitle:'⚡ Workshop Queue', navBoard:'Board', navStaff:'Electricians', navReport:'Daily report', navSettings:'Settings',
@@ -231,7 +260,7 @@ const T = {
     tvMode:'TV mode (bigger, fewer buttons)', nextTurn:'Next turn', startJobBtn:'▶ Start job', skip:'Skip (send to back)',
     allBusy:'Everyone is busy', addFirst:'Add electricians in the “Electricians” tab', working:'working', away:'away',
     noJobs:'No jobs running.', startedAt:'started', finishBtn:'■ Finish', start:'Start', finish:'Finish', cancel:'Cancel',
-    groupTitle:"Today's group & order", groupHelp:'Tick who is working today. Use ↑ ↓ to set the turn order.',
+    groupTitle:"Today's group & order", groupHelp:'Set each electrician\'s status (working / on leave / night shift / left). Use ↑ ↓ to set the turn order.',
     add:'Add', nameAr:'Name in Arabic', nameEn:'Name in English (optional)', jobTypes:'Job types',
     typeAr:'Job type in Arabic', typeEn:'Job type in English (optional)', rename:'Rename', noStaff:'No electricians yet.',
     date:'Date', print:'Print / Save PDF', csv:'Export Excel (CSV)', report:'Report', noJobsDay:'No jobs on this day.',
@@ -245,7 +274,11 @@ const T = {
     confirmRemoveType:n=>'Remove job type "'+n+'"?', confirmDelete:'Delete this job permanently?', newName:'Name in Arabic',
     newNameEn:'Name in English', restoreConfirm:'Replace all current data with this backup?', restored:'Backup restored.',
     badFile:'That file is not a valid backup.', h:'h', m:'m',
-    csvHead:['Date','Electrician','Vehicle','Job type','Start','Finish','Minutes']
+    csvHead:['Date','Electrician','Vehicle','Job type','Start','Finish','Minutes'],
+    st_here:'Working', st_leave:'On leave', st_night:'Night shift', st_left:'Left',
+    chooseTeam:'👥 Who is working now?', allHere:'Everyone working', done:'Done',
+    teamHelp:'Set each electrician\'s status. Only those set to “Working” are in the turn order.',
+    hasJobStatus:'This electrician has a job running. Finish the job first, then change the status.', notWorking:'Not working'
   }
 };
 let LANG = localStorage.getItem('workshopQueue.lang') || 'ar';
@@ -268,11 +301,24 @@ const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 let S = load();
 function load(){
-  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.staff) return s; }catch(e){}
-  const staff = DEFAULT_STAFF.map(([ar,en],i)=>({id:'p'+i,name:ar,nameEn:en,present:true}));
+  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.staff) return migrate(s); }catch(e){}
+  const staff = DEFAULT_STAFF.map(([ar,en],i)=>({id:'p'+i,name:ar,nameEn:en,status:'here'}));
   return { staff, queue:staff.map(p=>p.id), types:DEFAULT_TYPES.map(x=>({...x})), jobs:[] };
-  // staff: {id,name(ar),nameEn,present}; queue: [staffId] in turn order
+  // staff: {id,name(ar),nameEn,status: here|leave|night|left}; queue: [staffId] in turn order
+  // att: {'YYYY-MM-DD': {staffId: status}} — status changes logged per day for the report
   // jobs: {id,staffId,staffName,staffNameEn,typeId,typeAr,typeEn,car,start,end}
+}
+function migrate(s){
+  s.staff.forEach(p=>{ if(!p.status){ p.status = p.present===false ? 'leave' : 'here'; } delete p.present; });
+  s.att ||= {};
+  return s;
+}
+const STATUSES=['here','leave','night','left'];
+const isHere = p => p.status==='here';
+function setStatus(id,st){
+  const p=byId(id); if(!p || p.status===st) return true;
+  if(st!=='here' && activeJob(id)){ alert(t('hasJobStatus')); return false; }
+  p.status=st; ((S.att ||= {})[dayKey(Date.now())] ||= {})[id]=st; save(); return true;
 }
 function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
 
@@ -312,7 +358,7 @@ function syncQueue(){
   S.queue = S.queue.filter(id=>byId(id));
   S.staff.forEach(p=>{ if(!S.queue.includes(p.id)) S.queue.push(p.id); });
 }
-function nextUp(){ return S.queue.map(byId).find(p=>p && p.present && !activeJob(p.id)); }
+function nextUp(){ return S.queue.map(byId).find(p=>p && isHere(p) && !activeJob(p.id)); }
 function moveToBack(id){ S.queue = S.queue.filter(x=>x!==id); S.queue.push(id); }
 
 // ================= Board =================
@@ -323,10 +369,10 @@ function renderBoard(){
     ? `<div class="label">${t('nextTurn')}</div><div class="name">${esc(pName(n))}</div>
        <div class="row"><button class="btn start" onclick="openStart('${n.id}')">${t('startJobBtn')}</button>
        <button class="btn ghost hide-tv" onclick="skip('${n.id}')">${t('skip')}</button></div>`
-    : `<div class="label">${t('nextTurn')}</div><div class="empty">${S.staff.some(p=>p.present)?t('allBusy'):t('addFirst')}</div>`;
+    : `<div class="label">${t('nextTurn')}</div><div class="empty">${S.staff.some(isHere)?t('allBusy'):t('addFirst')}</div>`;
 
-  const present = S.queue.map(byId).filter(p=>p && p.present);
-  const away = S.queue.map(byId).filter(p=>p && !p.present);
+  const present = S.queue.map(byId).filter(p=>p && isHere(p));
+  const away = S.queue.map(byId).filter(p=>p && !isHere(p));
   let i=0;
   $('#queueList').innerHTML = present.map(p=>{
     const busy = activeJob(p.id);
@@ -334,7 +380,7 @@ function renderBoard(){
     return `<li class="${p===n?'first':''}"><span class="pos">${pos}</span><span class="nm">${esc(pName(p))}</span>
       ${busy?`<span class="tag busy">${t('working')} · ${esc(jType(busy))}</span>`:''}
       ${!busy?`<button class="btn ghost hide-tv" onclick="openStart('${p.id}')">${t('start')}</button>`:''}</li>`;
-  }).join('') + away.map(p=>`<li style="opacity:.5"><span class="pos">–</span><span class="nm">${esc(pName(p))}</span><span class="tag away">${t('away')}</span></li>`).join('');
+  }).join('') + away.map(p=>`<li style="opacity:.5"><span class="pos">–</span><span class="nm">${esc(pName(p))}</span><span class="tag ${p.status}">${t('st_'+p.status)}</span></li>`).join('');
 
   const act = S.jobs.filter(j=>!j.end).sort((a,b)=>a.start-b.start);
   $('#activeJobs').innerHTML = act.length ? act.map(j=>`
@@ -355,7 +401,7 @@ function typeOptions(sel){ return S.types.map(x=>`<option value="${x.id}" ${x.id
 function setJobType(j,id){ const ty=typeById(id); j.typeId=id; j.typeAr=ty.ar; j.typeEn=ty.en||''; }
 
 function openStart(id){
-  const free = S.queue.map(byId).filter(p=>p && p.present && !activeJob(p.id));
+  const free = S.queue.map(byId).filter(p=>p && isHere(p) && !activeJob(p.id));
   $('#sdWho').innerHTML = free.map(p=>`<option value="${p.id}" ${p.id===id?'selected':''}>${esc(pName(p))}</option>`).join('');
   $('#sdType').innerHTML = typeOptions();
   $('#sdCar').value='';
@@ -390,7 +436,7 @@ function renderStaff(){
   syncQueue();
   $('#staffList').innerHTML = S.queue.map(byId).map((p,i)=>`
     <div class="staff-row">
-      <input type="checkbox" ${p.present?'checked':''} onchange="setPresent('${p.id}',this.checked)" style="width:22px;height:22px">
+      <select onchange="if(!setStatus('${p.id}',this.value)) this.value='${p.status}'; renderStaff()">${STATUSES.map(st=>`<option value="${st}" ${p.status===st?'selected':''}>${t('st_'+st)}</option>`).join('')}</select>
       <span class="nm">${i+1}. ${esc(p.name)} ${p.nameEn?`<span class="sub ltr">${esc(p.nameEn)}</span>`:''}</span>
       <button class="btn ghost" onclick="moveStaff('${p.id}',-1)">↑</button>
       <button class="btn ghost" onclick="moveStaff('${p.id}',1)">↓</button>
@@ -403,11 +449,19 @@ function renderStaff(){
     <button class="btn ghost" onclick="removeType(${i})">✕</button></div>`).join('');
 }
 $('#addStaff').onsubmit=e=>{e.preventDefault(); const n=$('#newName').value.trim(); if(!n)return;
-  const p={id:uid(),name:n,nameEn:$('#newNameEn').value.trim(),present:true}; S.staff.push(p); S.queue.push(p.id);
+  const p={id:uid(),name:n,nameEn:$('#newNameEn').value.trim(),status:'here'}; S.staff.push(p); S.queue.push(p.id);
   $('#newName').value=''; $('#newNameEn').value=''; save(); renderStaff();};
 $('#addType').onsubmit=e=>{e.preventDefault(); const a=$('#newType').value.trim(); if(!a)return;
   S.types.push({id:uid(),ar:a,en:$('#newTypeEn').value.trim()}); $('#newType').value=''; $('#newTypeEn').value=''; save(); renderStaff();};
-function setPresent(id,v){ byId(id).present=v; save(); }
+function openTeam(){ renderTeam(); $('#teamDlg').showModal(); }
+function renderTeam(){
+  $('#teamList').innerHTML = S.queue.map(byId).filter(Boolean).map(p=>`
+    <div class="team-row"><span class="nm">${esc(pName(p))}</span>
+      <span class="seg">${STATUSES.map(st=>`<button type="button" class="${st} ${p.status===st?'on':''}" onclick="setStatus('${p.id}','${st}');renderTeam();renderBoard()">${t('st_'+st)}</button>`).join('')}</span></div>`).join('');
+}
+$('#teamBtn').onclick=openTeam;
+$('#allHereBtn').onclick=()=>{ S.staff.forEach(p=>setStatus(p.id,'here')); renderTeam(); renderBoard(); };
+$('#teamDlg').addEventListener('close',()=>render());
 function moveStaff(id,d){ const i=S.queue.indexOf(id), j=i+d; if(j<0||j>=S.queue.length)return; [S.queue[i],S.queue[j]]=[S.queue[j],S.queue[i]]; save(); renderStaff(); }
 function renameStaff(id){ const p=byId(id);
   const a=prompt(t('newName'),p.name); if(a===null) return; const e=prompt(t('newNameEn'),p.nameEn||''); if(e===null) return;
@@ -425,7 +479,11 @@ function jobsForDay(day){ return S.jobs.filter(j=>dayKey(j.start)===day).sort((a
 function renderReport(){
   const day=$('#reportDate').value; const jobs=jobsForDay(day);
   const title=`${t('report')} — ${new Date(day+'T00:00').toLocaleDateString(LOCALE(), {weekday:'long',year:'numeric',month:'long',day:'numeric'})}`;
-  if(!jobs.length){ $('#reportOut').innerHTML=`<h2>${title}</h2><p class="muted">${t('noJobsDay')}</p>`; return; }
+  const att=(S.att||{})[day]||{};
+  const off=Object.entries(att).filter(([,st])=>st!=='here').map(([id,st])=>{
+    const p=byId(id); return p?`<span class="tag ${st}" style="font-size:14px;margin-inline-end:6px">${esc(pName(p))}: ${t('st_'+st)}</span>`:''; }).join('');
+  const offHtml = off ? `<p class="no-print-not"><b>${t('notWorking')}:</b> ${off}</p>` : '';
+  if(!jobs.length){ $('#reportOut').innerHTML=`<h2>${title}</h2>${offHtml}<p class="muted">${t('noJobsDay')}</p>`; return; }
   const now=Date.now(), dur=j=>(j.end||now)-j.start;
   const people={};
   jobs.forEach(j=>{ (people[j.staffId] ||= {name:jName(j),jobs:[]}).jobs.push(j); });
@@ -435,7 +493,7 @@ function renderReport(){
   jobs.forEach(j=>{ if(!cols.some(c=>c.id===j.typeId)) cols.push({id:j.typeId,label:jType(j)}); });
   const totalAll=jobs.reduce((s,j)=>s+dur(j),0);
 
-  let html=`<h2>${title}</h2>
+  let html=`<h2>${title}</h2>${offHtml}
   <table style="margin-bottom:24px"><thead><tr><th>${t('electrician')}</th><th class="num">${t('cars')}</th>
   ${cols.map(c=>`<th class="num">${esc(c.label)}</th>`).join('')}<th class="num">${t('totalTime')}</th></tr></thead><tbody>`;
   list.forEach(p=>{
@@ -475,7 +533,7 @@ $('#csvBtn').onclick=()=>{
 function download(name,text,type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
 $('#backupBtn').onclick=()=>download(`workshop-backup-${dayKey(Date.now())}.json`,JSON.stringify(S,null,1),'application/json');
 $('#restoreFile').onchange=e=>{ const f=e.target.files[0]; if(!f)return; f.text().then(txt=>{
-  try{ const d=JSON.parse(txt); if(!d.staff||!d.jobs||!d.types) throw 0; if(!confirm(t('restoreConfirm')))return; S=d; save(); alert(t('restored')); render(); }
+  try{ const d=JSON.parse(txt); if(!d.staff||!d.jobs||!d.types) throw 0; if(!confirm(t('restoreConfirm')))return; S=migrate(d); save(); alert(t('restored')); render(); }
   catch(_){ alert(t('badFile')); } }); e.target.value=''; };
 
 // ================= Nav =================
